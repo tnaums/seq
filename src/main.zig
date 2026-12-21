@@ -15,18 +15,35 @@ pub fn main(init: std.process.Init) !void {
     var stdout_impl = std.Io.File.stdout().writer(io, &buffer);
     const stdout_writer = &stdout_impl.interface;
 
+    var all = std.ArrayList(seq.DNA).empty;
+    defer {
+        for (all.items) |item| {
+            item.deinit(gpa);
+        }
+        all.deinit(gpa);
+    }
+    
     var queue: std.Io.Queue(seq.DNA) = .init(&.{});
     var producer_task = try init.io.concurrent(seq.parseDNA, .{ io, gpa, &queue, file });
     defer producer_task.cancel(io) catch {};
     while (true) {
-        var myDNA = queue.getOne(io) catch |err| switch (err) {
+        const myDNA = queue.getOne(io) catch |err| switch (err) {
             error.Closed => break,
             error.Canceled => return,
         };
-        defer myDNA.deinit(gpa);
-        try myDNA.mapDNA(gpa, stdout_writer, seq.readingframe.fwd1);
-
+//        defer myDNA.deinit(gpa);
+        //        try myDNA.mapDNA(gpa, stdout_writer, seq.readingframe.fwd1);
+        try all.append(gpa, myDNA);
     }
+    try stdout_writer.print("{f}", .{all.items[0]});
+    try stdout_writer.print("{f}", .{all.items[1]});    
+
+    var combined = try all.items[0].ligate(&all.items[1], gpa);
+    defer combined.deinit(gpa);
+    try stdout_writer.print("{f}", .{combined});
+    try combined.addTranslation(gpa);
+    try stdout_writer.flush();
+    try combined.printOrfs(stdout_writer, 100);    
 
 }
 

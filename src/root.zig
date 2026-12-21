@@ -1,4 +1,5 @@
-//! By convention, root.zig is the root source file when making a package.
+//! Structures for storing DNA and protein sequences and methods for
+//! analysis.
 const std = @import("std");
 const Io = std.Io;
 
@@ -23,6 +24,7 @@ const geneticCode = std.StaticStringMap(u8).initComptime([_]struct { []const u8,
 
 pub const readingframe = enum { fwd1, fwd2, fwd3, };
 
+/// A structure for storing DNA information.
 pub const DNA = struct {
     header: []const u8,
     sequence: []const u8,
@@ -65,6 +67,7 @@ pub const DNA = struct {
 
     pub fn mapDNA(self: *DNA, allocator: std.mem.Allocator, writer: *Io.Writer, frame: readingframe) !void {
         const frameInt = @backingInt(frame);
+
         const ruler = "----:----|----:----|----:----|----:----|----:----|----:----|";
         if (self.translation) |value| {
             _ = value;
@@ -119,7 +122,6 @@ pub const DNA = struct {
         const leftover = self.sequence.len - index;
 
         try writer.print("{s}\n", .{self.sequence[index..]});
-        //        try writer.print("{s} {d:>5}\n", .{ ruler[0 .. line1.len - 1], index + line1.len - 1 });
         try writer.print("{s} {d:>5}\n", .{ ruler[0 .. leftover], index + leftover });
         try writer.print("{s}\n", .{backwards[index..]});
         try writer.print("{s}\n", .{aminoacids.items[index..]});
@@ -131,19 +133,21 @@ pub const DNA = struct {
         self.translation = try self.translate(allocator);
     }
 
-    pub fn printOrfs(self: *DNA, allocator: std.mem.Allocator, io: Io, file: Io.File, cutoff: ?usize) !void {
+    pub fn printOrfs(self: *DNA, writer: *Io.Writer, cutoff: ?usize) !void {
         var filter: usize = undefined;
         if (cutoff) |value| {
             filter = value;
         } else {
             filter = 0;
         }
+        if (self.translation == null) {
+            std.log.info("Sequence '{s}' does not contain translations. Exiting 'printOrfs'\n", .{self.header});
+            return;
+        }
 
         var seq: []u8 = undefined;
 
-        const header = try std.fmt.allocPrint(allocator, "Potential ORFs larger than {d} amino acids:\n", .{filter});
-        defer allocator.free(header);
-        try file.writeStreamingAll(io, header);
+        try writer.print("Potential ORFs larger than {d} amino acids:\n", .{filter});
         if (self.translation) |value| {
             for (0..6) |i| {
                 seq = value[i];
@@ -151,16 +155,15 @@ pub const DNA = struct {
                 while (true) {
                     if (orfs.next()) |orf| {
                         if (orf.len > filter) {
-                            const line = try std.fmt.allocPrint(allocator, "frame {d}: {s} {d}\n", .{ i, orf, orf.len });
-                            defer allocator.free(line);
-                            try file.writeStreamingAll(io, line);
+                            try writer.print("frame {d}: {s} {d}\n", .{ i, orf, orf.len });
                         }
                     } else {
                         break;
                     }
                 }
             }
-            try file.writeStreamingAll(io, "\n");
+            try writer.print("\n", .{});
+            try writer.flush();
         }
     }
 
