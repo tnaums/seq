@@ -24,15 +24,15 @@ pub fn main(init: std.process.Init) !void {
     }
     
     var queue: std.Io.Queue(seq.DNA) = .init(&.{});
-    var producer_task = try init.io.concurrent(seq.parseDNA, .{ io, gpa, &queue, file });
+    var producer_task = try init.io.concurrent(seq.parseDNAfasta, .{ io, gpa, &queue, file });
     defer producer_task.cancel(io) catch {};
     while (true) {
-        const myDNA = queue.getOne(io) catch |err| switch (err) {
+        var myDNA = queue.getOne(io) catch |err| switch (err) {
             error.Closed => break,
             error.Canceled => return,
         };
 //        defer myDNA.deinit(gpa);
-        //        try myDNA.mapDNA(gpa, stdout_writer, seq.readingframe.fwd1);
+        try myDNA.mapDNA(gpa, stdout_writer, seq.readingframe.fwd1);
         try all.append(gpa, myDNA);
     }
     try stdout_writer.print("{f}", .{all.items[0]});
@@ -43,7 +43,7 @@ pub fn main(init: std.process.Init) !void {
     try stdout_writer.print("{f}", .{combined});
     try combined.addTranslation(gpa);
     try stdout_writer.flush();
-    try combined.printOrfs(stdout_writer, 100);    
+    try combined.printOrfs(stdout_writer, 10);    
 
 }
 

@@ -1,5 +1,5 @@
 //! Structures for storing DNA and protein sequences and methods for
-//! analysis.
+//! manipulation and analysis.
 const std = @import("std");
 const Io = std.Io;
 
@@ -22,7 +22,7 @@ const geneticCode = std.StaticStringMap(u8).initComptime([_]struct { []const u8,
     .{ "GGT", 'G' }, .{ "GGC", 'G' }, .{ "GGA", 'G' }, .{ "GGG", 'G' },
 });
 
-pub const readingframe = enum { fwd1, fwd2, fwd3, };
+pub const readingframe = enum { fwd1, fwd2, fwd3, rev1, rev2, rev3 };
 
 /// A structure for storing DNA information.
 pub const DNA = struct {
@@ -104,6 +104,10 @@ pub const DNA = struct {
                     try aminoacids.append(allocator, aa);
                 }
             },
+            else => {
+                std.debug.print("Reverse frames not yet implemented in mapDNA().\n", .{});
+                return;
+            },
         }
 
         // Reverse complement in 3' to 5' direction
@@ -111,7 +115,7 @@ pub const DNA = struct {
         defer allocator.free(backwards);
 
         var index: usize = 0;
-        try writer.print(">{s}\n\n", .{self.header});
+        try writer.print(">{s}\n", .{self.header});
         while (index < self.sequence.len - 60) : (index += 60) {
             try writer.print("{s}\n", .{self.sequence[index .. index + 60]});
             try writer.print("{s} {d:>5}\n", .{ ruler, index + 60 });
@@ -151,11 +155,12 @@ pub const DNA = struct {
         if (self.translation) |value| {
             for (0..6) |i| {
                 seq = value[i];
+                const frame: readingframe = @fromBackingInt(@intCast(i));
                 var orfs = std.mem.tokenizeScalar(u8, seq, '*');
                 while (true) {
                     if (orfs.next()) |orf| {
                         if (orf.len > filter) {
-                            try writer.print("frame {d}: {s} {d}\n", .{ i, orf, orf.len });
+                            try writer.print("{s}: {s} {d}\n", .{ @tagName(frame), orf, orf.len });
                         }
                     } else {
                         break;
@@ -237,7 +242,30 @@ pub const DNA = struct {
     }
 };
 
-pub fn parseDNA(io: Io, allocator: std.mem.Allocator, queue: *Io.Queue(DNA), file: Io.File) !void {
+/// Creates DNA structures from fasta formatted sequence files.
+///
+/// This function parses fasta files, creates DNA structures, and places them
+/// into a queue.
+///
+/// # Parameters
+/// - `io`: Io instance for async
+/// - `queue`: - Io.Queue(DNA)
+/// - `file`: - Io.File with fasta formatted DNA sequences
+///
+/// # Example
+/// ```zig
+/// var queue: std.Io.Queue(seq.DNA) = .init(&.{});
+/// var producer_task = try init.io.concurrent(seq.parseDNAfasta, .{ init.io, init.gpa, &queue, file });
+/// defer producer_task.cancel(init.io) catch {};
+/// while (true) {
+///     var myDNA = queue.getOne(init.io) catch |err| switch (err) {
+///     error.Closed => break,
+///     error.Canceled => return,
+///     };
+/// ...
+///}
+///```
+pub fn parseDNAfasta(io: Io, allocator: std.mem.Allocator, queue: *Io.Queue(DNA), file: Io.File) !void {
     const state = enum { inHeader, inSequence };
     var myState: ?state = null;
 
@@ -295,18 +323,84 @@ pub fn parseDNA(io: Io, allocator: std.mem.Allocator, queue: *Io.Queue(DNA), fil
     try queue.putOne(io, d);
 }
 
-
-/// This is a documentation comment to explain the `printAnotherMessage` function below.
+/// Creates one DNA structure from a fasta formatted sequence file.
 ///
-/// Accepting an `Io.Writer` instance is a handy way to write reusable code.
-pub fn printAnotherMessage(writer: *Io.Writer) Io.Writer.Error!void {
-    try writer.print("Run `zig build test` to run the tests.\n", .{});
-}
+/// This function opens a fast formatted DNA sequence file, and returns a single DNA struct.
+/// If more than one sequence is present, other sequences are ignored.
+///
+/// # Parameters
+/// - `io`: Io instance for async
+/// - `allocator`: the allocator used in DNA.init
+/// - `filepath`: path to the fasta file
+///
+/// # Example
+/// ```zig
+/// pub fn main(init: std.process.Init) !void {
+///     io = init.io;
+///     allocator = init.gpa;
+///
+///     const args = try init.minimal.args.toSlice(init.arena.allocator());
+///     if (args.len != 2) {
+///        std.debug.print("Usage: {s} <filename.fa>\n", .{args[0]});
+///        return;
+///    }
+///
+///    const filepath = args[1];
+///    var dna = try seq.parseSingleDNAFasta(io, allocator, filepath);
+///    try dna.addTranslation(allocator);
+///
+///}
+///```
+pub fn parseSingleDNAFasta(io: Io, allocator: std.mem.Allocator, filepath: []const u8) !DNA {
+    const file = try std.Io.Dir.cwd().openFile(io, filepath, .{});
+    defer file.close(io);
 
-pub fn add(a: i32, b: i32) i32 {
-    return a + b;
-}
+    const state = enum { inHeader, inSequence };
+    var myState: ?state = null;
 
-test "basic add functionality" {
-    try std.testing.expect(add(3, 7) == 10);
+    var header = std.ArrayList(u8).empty;
+    defer header.deinit(allocator);
+    var sequence = std.ArrayList(u8).empty;
+    defer sequence.deinit(allocator);
+
+    var buf: [1024]u8 = undefined;
+
+    while (true) {
+        const n = file.readStreaming(io, &.{&buf}) catch |err| {
+            if (err == error.EndOfStream) break;
+            return err;
+        };
+        if (n == 0) {
+            if (header.items.len == 0) break;
+            break;
+        }
+        var i: u16 = 0;
+        while (i < n) : (i += 1) {
+            if (myState) |s| {
+                switch (s) {
+                    .inHeader => {
+                        if (buf[i] == '\n') {
+                            myState = state.inSequence;
+                            continue;
+                        }
+                        try header.append(allocator, buf[i]);
+                    },
+                    .inSequence => {
+                        if (buf[i] == '>') { // if a second sequence begins, just return the first one
+                            return try DNA.init(allocator, header.items, sequence.items);
+                        }
+                        if (buf[i] != '\n') {
+                            try sequence.append(allocator, std.ascii.toUpper(buf[i]));
+                        }
+                    },
+                }
+            } else { // Find the first header, when state == null
+                if (buf[i] == '>') {
+                    myState = state.inHeader;
+                    continue;
+                }
+            }
+        }
+    }
+    return try DNA.init(allocator, header.items, sequence.items);
 }
