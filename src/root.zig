@@ -449,6 +449,186 @@ pub fn parseSingleDNAFasta(io: Io, allocator: std.mem.Allocator, filepath: []con
     return try DNA.init(allocator, header.items, sequence.items);
 }
 
+/// A structure for storing protein information.
+pub const Protein = struct {
+    header: []const u8,
+    sequence: []const u8,
+    mass: f32,
+
+    pub fn init(allocator: std.mem.Allocator, header: []const u8, sequence: []const u8) !Protein {
+        const h = try allocator.dupe(u8, header);
+        errdefer allocator.free(h);
+
+        const s = try allocator.dupe(u8, sequence);
+        errdefer allocator.free(s);
+
+        return .{
+            .header = h,
+            .sequence = s,
+            .mass = calculateMass(sequence),
+        };
+    }
+
+    pub fn deinit(self: Protein, allocator: std.mem.Allocator) void {
+        allocator.free(self.sequence);
+        allocator.free(self.header);
+    }
+
+    fn calculateMass(sequence: []const u8) f32 {
+        var mass: f32 = 18.0;
+        for (sequence) |aa| {
+            const k = std.meta.stringToEnum(AminoAcid, &[_]u8{aa});
+            if (k) |key| {
+                mass += massMap.get(key);
+            } else if (aa == '*') {
+                return mass / 1000; // stop codon, we are done
+            } else {
+                return 0.0; // something went wrong
+            }
+        }
+
+        return mass / 1000;
+    }
+    pub fn format(self: Protein, writer: *Io.Writer) !void {
+        try writer.print(">{s}|{d:.2}kDa\n", .{ self.header, self.mass });
+        var lineIndex: usize = 0;
+        while (lineIndex + 60 < self.sequence.len) : (lineIndex += 60) {
+            try writer.print("{s}\n", .{self.sequence[lineIndex .. lineIndex + 60]});
+        }
+        try writer.print("{s}\n", .{self.sequence[lineIndex..]});
+    }
+};
+
+const AminoAcid = enum {
+    A,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
+    I,
+    K,
+    L,
+    M,
+    N,
+    P,
+    Q,
+    R,
+    S,
+    T,
+    V,
+    W,
+    Y,
+};
+
+const massMap: std.EnumArray(AminoAcid, f32) = .init(.{
+    .A = 71.07855,
+    .C = 103.14464,
+    .D = 115.08826,
+    .E = 129.11504,
+    .F = 147.17571,
+    .G = 57.05177,
+    .H = 137.14062,
+    .I = 113.15890,
+    .K = 128.17358,
+    .L = 113.15890,
+    .M = 131.19820,
+    .N = 114.10354,
+    .P = 97.11623,
+    .Q = 128.13032,
+    .R = 156.18707,
+    .S = 87.07796,
+    .T = 101.10474,
+    .V = 99.13211,
+    .W = 186.21220,
+    .Y = 163.17512,
+});
+
+/// Creates Protein structs from fasta formatted sequence files.
+///
+/// This function parses fasta files, creates Protein structs, and places them
+/// into a queue.
+///
+/// # Parameters
+/// - `io`: Io instance for async
+/// - `queue`: - Io.Queue(Protein)
+/// - `file`: - Io.File with fasta formatted DNA sequences
+///
+/// # Example
+/// ```zig
+/// var queue: std.Io.Queue(fasta.Protein) = .init(&.{});
+/// var producer_task = try init.io.concurrent(fasta.parseProtein, .{ init.io, init.gpa, &queue, file });
+/// defer producer_task.cancel(init.io) catch {};
+/// while (true) {
+///     var myProtein = queue.getOne(init.io) catch |err| switch (err) {
+///     error.Closed => break,
+///     error.Canceled => return,
+///     };
+///     defer myProtein.deinit(init.gpa);
+///     ...
+///}
+///```
+pub fn parseProtein(io: Io, allocator: std.mem.Allocator, queue: *Io.Queue(Protein), file: Io.File) !void {
+    const state = enum { inHeader, inSequence };
+    var myState: ?state = null;
+
+    var header = std.ArrayList(u8).empty;
+    defer header.deinit(allocator);
+
+    var sequence = std.ArrayList(u8).empty;
+    defer sequence.deinit(allocator);
+
+    defer queue.close(io);
+    var buf: [64]u8 = undefined;
+    while (true) {
+        const n = file.readStreaming(io, &.{&buf}) catch |err| {
+            if (err == error.EndOfStream) break;
+            return err;
+        };
+        if (n == 0) {
+            if (header.items.len == 0) return;
+            break;
+        }
+        var i: u16 = 0;
+        while (i < n) : (i += 1) {
+            if (myState) |s| {
+                switch (s) {
+                    .inHeader => {
+                        if (buf[i] == '\n') {
+                            myState = state.inSequence;
+                            continue;
+                        }
+                        try header.append(allocator, buf[i]);
+                    },
+                    .inSequence => {
+                        if (buf[i] == '>') {
+                            const p: Protein = try .init(allocator, header.items, sequence.items);
+                            errdefer p.deinit(allocator);
+                            try queue.putOne(io, p);
+                            sequence.clearRetainingCapacity();
+                            header.clearRetainingCapacity();
+                            myState = state.inHeader;
+                            continue;
+                        }
+                        if (buf[i] != '\n') {
+                            try sequence.append(allocator, std.ascii.toUpper(buf[i]));
+                        }
+                    },
+                }
+            } else {
+                if (buf[i] == '>') {
+                    myState = state.inHeader;
+                    continue;
+                }
+            }
+        }
+    }
+    const p = try Protein.init(allocator, header.items, sequence.items);
+    errdefer p.deinit(allocator);
+    try queue.putOne(io, p);
+}
+
 pub fn countSequencesFasta(io: std.Io, filename: []const u8) !u16 {
     const file = try std.Io.Dir.cwd().openFile(io, filename, .{});
     defer file.close(io);
@@ -458,7 +638,8 @@ pub fn countSequencesFasta(io: std.Io, filename: []const u8) !u16 {
     var file_reader = file.reader(io, &buffer);
 
     // throw away the blank one at the start
-    std.debug.print("{?s}\n", .{try file_reader.interface.takeDelimiter('>')});
+    //    std.debug.print("{?s}\n", .{try file_reader.interface.takeDelimiter('>')});
+    _ = try file_reader.interface.takeDelimiter('>');
     while (try file_reader.interface.takeDelimiter('>')) |_| {
         count += 1;
     }
