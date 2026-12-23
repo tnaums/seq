@@ -1,6 +1,5 @@
 const std = @import("std");
 
-
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
@@ -9,7 +8,6 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = target,
     });
-
 
     const exe = b.addExecutable(.{
         .name = "seq",
@@ -25,7 +23,6 @@ pub fn build(b: *std.Build) void {
     });
 
     b.installArtifact(exe);
-
 
     const run_step = b.step("run", "Run the app");
 
@@ -59,5 +56,4 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run tests");
     test_step.dependOn(&run_mod_tests.step);
     test_step.dependOn(&run_exe_tests.step);
-
 }

@@ -115,21 +115,25 @@ pub const DNA = struct {
         defer allocator.free(backwards);
 
         var index: usize = 0;
-        try writer.print(">{s}\n", .{self.header});
-        while (index < self.sequence.len - 60) : (index += 60) {
-            try writer.print("{s}\n", .{self.sequence[index .. index + 60]});
-            try writer.print("{s} {d:>5}\n", .{ ruler, index + 60 });
-            try writer.print("{s}\n", .{backwards[index .. index + 60]});
-            try writer.print("{s}\n", .{aminoacids.items[index .. index + 60]});
-            try writer.print("\n", .{});
+        try writer.print(">{s}\nReading Frame: {s}\n", .{ self.header, @tagName(frame) });
+
+        if (self.sequence.len > 60) {
+            while (index < self.sequence.len - 60) : (index += 60) {
+                try writer.print("{s}\n", .{self.sequence[index .. index + 60]});
+                try writer.print("{s} {d:>5}\n", .{ ruler, index + 60 });
+                try writer.print("{s}\n", .{backwards[index .. index + 60]});
+                try writer.print("{s}\n", .{aminoacids.items[index .. index + 60]});
+                try writer.print("\n", .{});
+            }
         }
+
         const leftover = self.sequence.len - index;
 
         try writer.print("{s}\n", .{self.sequence[index..]});
-        try writer.print("{s} {d:>5}\n", .{ ruler[0 .. leftover], index + leftover });
+        try writer.print("{s} {d:>5}\n", .{ ruler[0..leftover], index + leftover });
         try writer.print("{s}\n", .{backwards[index..]});
         try writer.print("{s}\n", .{aminoacids.items[index..]});
-        try writer.print("\n\n", .{});        
+        try writer.print("\n\n", .{});
         try writer.flush();
     }
 
@@ -239,6 +243,46 @@ pub const DNA = struct {
             accumulator[j] = try aminoacids.toOwnedSlice(allocator);
         }
         return accumulator;
+    }
+
+    pub fn validateDNA(self: DNA) bool {
+        const VSize = std.simd.suggestVectorLength(u8).?;
+        const Vector = @Vector(VSize, u8);
+        const Bitmask = @Int(.unsigned, VSize);
+
+        const adenines: Vector = @splat('A');
+        const cytosines: Vector = @splat('C');
+        const guanines: Vector = @splat('G');
+        const thymidines: Vector = @splat('T');
+
+        var i: usize = 0;
+        // 1. SIMD LOOP
+        while (i + VSize <= self.sequence.len) : (i += VSize) {
+            const v: Vector = self.sequence[i..][0..VSize].*;
+            const a = v == adenines;
+            const c = v == cytosines;
+            const g = v == guanines;
+            const t = v == thymidines;
+
+            const maskA: Bitmask = @bitCast(a);
+            const maskC: Bitmask = @bitCast(c);
+            const maskG: Bitmask = @bitCast(g);
+            const maskT: Bitmask = @bitCast(t);
+
+            const total = @popCount(maskA) + @popCount(maskC) + @popCount(maskG) + @popCount(maskT);
+            if (total != 32) return false;
+        }
+        // process remaining bytes
+        while (i < self.sequence.len) : (i += 1) {
+            const a = self.sequence[i] == 'A';
+            const c = self.sequence[i] == 'C';
+            const g = self.sequence[i] == 'G';
+            const t = self.sequence[i] == 'T';
+            if (!(a or c or g or t)) {
+                return false;
+            }
+        }
+        return true;
     }
 };
 
@@ -403,4 +447,21 @@ pub fn parseSingleDNAFasta(io: Io, allocator: std.mem.Allocator, filepath: []con
         }
     }
     return try DNA.init(allocator, header.items, sequence.items);
+}
+
+pub fn countSequencesFasta(io: std.Io, filename: []const u8) !u16 {
+    const file = try std.Io.Dir.cwd().openFile(io, filename, .{});
+    defer file.close(io);
+
+    var count: u16 = 0;
+    var buffer: [1024 * 16]u8 = undefined;
+    var file_reader = file.reader(io, &buffer);
+
+    // throw away the blank one at the start
+    std.debug.print("{?s}\n", .{try file_reader.interface.takeDelimiter('>')});
+    while (try file_reader.interface.takeDelimiter('>')) |_| {
+        count += 1;
+    }
+
+    return count;
 }
