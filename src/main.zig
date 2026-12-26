@@ -2,7 +2,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const seq = @import("root.zig");
-
+const bit = @import("bit.zig");
 const biomolecule = enum { dna, protein };
 
 pub fn main(init: std.process.Init) !void {
@@ -37,32 +37,23 @@ pub fn main(init: std.process.Init) !void {
 
     switch (bm) {
         .dna => {
-            var all = std.ArrayList(seq.DNA).empty;
-            defer {
-                for (all.items) |item| {
-                    item.deinit(gpa);
-                }
-                all.deinit(gpa);
-            }
-
-            var queue: std.Io.Queue(seq.DNA) = .init(&.{});
-            var producer_task = try init.io.concurrent(seq.parseDNAfasta, .{ io, gpa, &queue, file });
+            var queue: std.Io.Queue(bit.DNA) = .init(&.{});
+            var producer_task = try init.io.concurrent(bit.parseDNAfasta, .{ io, gpa, &queue, file });
             defer producer_task.cancel(io) catch {};
 
             while (true) {
-                var myDNA = queue.getOne(io) catch |err| switch (err) {
-                    error.Closed => break,
-                    error.Canceled => return,
-                };
-
-                if (myDNA.validateDNA()) {
-                    try myDNA.mapDNA(gpa, stdout_writer, seq.readingframe.fwd1);
-                    try all.append(gpa, myDNA);
-                } else {
-                    std.debug.print("Sequence {s} is not a valid DNA sequence.\n", .{myDNA.header});
-                    myDNA.deinit(gpa);
-                }
+                 var myDNA = queue.getOne(io) catch |err| switch (err) {
+                     error.Closed => break,
+                     error.Canceled => return,
+                 };
+                defer myDNA.deinit(gpa);
+                try stdout_writer.print("{f}", .{myDNA});
             }
+            const aa = bit.geneticCode.get(bit.Codons.AAA);
+
+            const codonEnum: bit.Codons = @fromBackingInt(0b00_00_01);//@fromBackingInt(@intCast(idNumber));                    
+            try stdout_writer.print("aa: {c}\n", .{aa});
+            try stdout_writer.print("aa: {}\n", .{codonEnum});
         },
         .protein => {
             std.debug.print("Protein type stuff here.\n", .{});
@@ -103,3 +94,31 @@ pub fn main(init: std.process.Init) !void {
     try stdout_writer.print("{d} sequences counted.\n", .{counted});
     try stdout_writer.flush();
 }
+
+
+            // var all = std.ArrayList(seq.DNA).empty;
+            // defer {
+            //     for (all.items) |item| {
+            //         item.deinit(gpa);
+            //     }
+            //     all.deinit(gpa);
+            // }
+
+            // var queue: std.Io.Queue(seq.DNA) = .init(&.{});
+            // var producer_task = try init.io.concurrent(seq.parseDNAfasta, .{ io, gpa, &queue, file });
+            // defer producer_task.cancel(io) catch {};
+
+            // while (true) {
+            //     var myDNA = queue.getOne(io) catch |err| switch (err) {
+            //         error.Closed => break,
+            //         error.Canceled => return,
+            //     };
+
+            //     if (myDNA.validateDNA()) {
+            //         try myDNA.mapDNA(gpa, stdout_writer, seq.readingframe.fwd1);
+            //         try all.append(gpa, myDNA);
+            //     } else {
+            //         std.debug.print("Sequence {s} is not a valid DNA sequence.\n", .{myDNA.header});
+            //         myDNA.deinit(gpa);
+            //     }
+            // }
