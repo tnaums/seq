@@ -108,11 +108,15 @@ pub const geneticCode: std.EnumArray(Codons, u8) = .init(.{
     .TGA = '*',
     .TGT = 'C',
     .TGC = 'C',
+    .TGG = 'W',
     .CAA = 'Q',
     .CAT = 'H',
     .CAC = 'H',
+    .CAG = 'Q',
     .CTA = 'L',
     .CTT = 'L',
+    .CTC = 'L',
+    .CTG = 'L',
     .CCA = 'P',
     .CCT = 'P',
     .CCC = 'P',
@@ -124,6 +128,7 @@ pub const geneticCode: std.EnumArray(Codons, u8) = .init(.{
     .GAA = 'E',
     .GAT = 'D',
     .GAC = 'D',
+    .GAG = 'E',
     .GTA = 'V',
     .GTT = 'V',
     .GTC = 'V',
@@ -199,7 +204,7 @@ pub const DNA = struct {
             const newchar: u2 = forward[i - 1] ^ 0b01;
             revcomp[forward.len - i] = newchar;
         }
-        std.debug.print("{any}\n", .{revcomp});
+//        std.debug.print("{any}\n", .{revcomp});
         return revcomp;
     }
     

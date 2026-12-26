@@ -48,10 +48,21 @@ pub fn main(init: std.process.Init) !void {
                  };
                 defer myDNA.deinit(gpa);
                 try stdout_writer.print("{f}", .{myDNA});
+                var i: u16 = 0;
+                while (i < myDNA.sequence.len - 2) : (i += 3) {
+                    const codon: u6 = @as(u6, myDNA.sequence[i]) << 4 | @as(u6, myDNA.sequence[i + 1]) << 2 | @as(u6, myDNA.sequence[i + 2]) << 0;
+         
+//                    std.debug.print("{b:0>2}_{b:0>2}_{b:0>2} ", .{myDNA.sequence[i], myDNA.sequence[i+1], myDNA.sequence[i+2]});
+//                    std.debug.print("{b:0>6} ", .{codon});
+//                    std.debug.print("\n", .{});
+                    const e: bit.Codons = @fromBackingInt(codon);
+                    try stdout_writer.print("{c}", .{bit.geneticCode.get(e)});
+                }
+                try stdout_writer.print("\n\n", .{});
             }
             const aa = bit.geneticCode.get(bit.Codons.AAA);
 
-            const codonEnum: bit.Codons = @fromBackingInt(0b00_00_01);//@fromBackingInt(@intCast(idNumber));                    
+            const codonEnum: bit.Codons = @fromBackingInt(0b00_00_01);
             try stdout_writer.print("aa: {c}\n", .{aa});
             try stdout_writer.print("aa: {}\n", .{codonEnum});
         },
