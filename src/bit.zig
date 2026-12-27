@@ -102,140 +102,73 @@ pub const Codons = enum(u6) {
 };
 
 /// Map Codons to amino acids as u5
-pub const geneticCode2: std.EnumArray(Codons, u5) = .init(.{
-    .AAA = 0b0_10_00, //'K',+
-    .AAT = 0b0_10_11, //'N',+
-    .AAC = 0b0_10_11, //'N',+
-    .AAG = 0b0_10_00, //'K',+
-    .ATA = 0b0_01_11, //'I',+
-    .ATT = 0b0_01_11, //'I',+
-    .ATC = 0b0_01_11, //'I',+
-    .ATG = 0b0_10_10, //'M',+
-    .ACA = 0b1_00_00, //'T',+
-    .ACT = 0b1_00_00, //'T',+
-    .ACC = 0b1_00_00, //'T',+
-    .ACG = 0b1_00_00, //'T',+
-    .AGA = 0b0_11_10, //'R',+
-    .AGT = 0b0_11_11, //'S',+
-    .AGC = 0b0_11_11, //'S',+
-    .AGG = 0b0_11_10, //'R',+
-    .TAA = 0b1_01_00, // 'X', STOP
-    .TAT = 0b1_00_11, //'Y',
-    .TAC = 0b1_00_11, //'Y',
+pub const geneticCode: std.EnumArray(Codons, u5) = .init(.{
+    .AAA = 0b0_10_00, //'K'
+    .AAT = 0b0_10_11, //'N'
+    .AAC = 0b0_10_11, //'N'
+    .AAG = 0b0_10_00, //'K'
+    .ATA = 0b0_01_11, //'I'
+    .ATT = 0b0_01_11, //'I'
+    .ATC = 0b0_01_11, //'I'
+    .ATG = 0b0_10_10, //'M'
+    .ACA = 0b1_00_00, //'T'
+    .ACT = 0b1_00_00, //'T'
+    .ACC = 0b1_00_00, //'T'
+    .ACG = 0b1_00_00, //'T'
+    .AGA = 0b0_11_10, //'R'
+    .AGT = 0b0_11_11, //'S'
+    .AGC = 0b0_11_11, //'S'
+    .AGG = 0b0_11_10, //'R'
+    .TAA = 0b1_01_00, //'X', STOP
+    .TAT = 0b1_00_11, //'Y'
+    .TAC = 0b1_00_11, //'Y'
     .TAG = 0b1_01_00, //'X', STOP
-    .TTA = 0b0_10_01, //'L',
-    .TTT = 0b0_01_00, //'F',
-    .TTC = 0b0_01_00, //'F',
-    .TTG = 0b0_10_01, //'L',
-    .TCA = 0b0_11_11, //'S',+
-    .TCT = 0b0_11_11, //'S',+
-    .TCC = 0b0_11_11, //'S',+
-    .TCG = 0b0_11_11, //'S',+
+    .TTA = 0b0_10_01, //'L'
+    .TTT = 0b0_01_00, //'F'
+    .TTC = 0b0_01_00, //'F'
+    .TTG = 0b0_10_01, //'L'
+    .TCA = 0b0_11_11, //'S'
+    .TCT = 0b0_11_11, //'S'
+    .TCC = 0b0_11_11, //'S'
+    .TCG = 0b0_11_11, //'S'
     .TGA = 0b1_01_00, //'X', STOP
-    .TGT = 0b0_00_01, //'C',
-    .TGC = 0b0_00_01, //'C',
-    .TGG = 0b1_00_10, //'W',
-    .CAA = 0b0_11_01, //'Q',
-    .CAT = 0b0_01_10, //'H',
-    .CAC = 0b0_01_10, //'H',
-    .CAG = 0b0_11_01, //'Q',
-    .CTA = 0b0_10_01, //'L',
-    .CTT = 0b0_10_01, //'L',
-    .CTC = 0b0_10_01, //'L',
-    .CTG = 0b0_10_01, //'L',
-    .CCA = 0b0_11_00, //'P',
-    .CCT = 0b0_11_00, //'P',
-    .CCC = 0b0_11_00, //'P',
-    .CCG = 0b0_11_00, //'P',
-    .CGA = 0b0_11_10, //'R',+
-    .CGT = 0b0_11_10, //'R',+
-    .CGC = 0b0_11_10, //'R',+
-    .CGG = 0b0_11_10, //'R',+
-    .GAA = 0b0_00_11, //'E',
-    .GAT = 0b0_00_10, //'D',
-    .GAC = 0b0_00_10, //'D',
-    .GAG = 0b0_00_11, //'E',
-    .GTA = 0b1_00_01, //'V',
-    .GTT = 0b1_00_01, //'V',
-    .GTC = 0b1_00_01, //'V',
-    .GTG = 0b1_00_01, //'V',
-    .GCA = 0b0_00_00, //'A',
-    .GCT = 0b0_00_00, //'A',
-    .GCC = 0b0_00_00, //'A',
-    .GCG = 0b0_00_00, //'A',
-    .GGA = 0b0_01_01, //'G',
-    .GGT = 0b0_01_01, //'G',
-    .GGC = 0b0_01_01, //'G',
-    .GGG = 0b0_01_01, //'G',
+    .TGT = 0b0_00_01, //'C'
+    .TGC = 0b0_00_01, //'C'
+    .TGG = 0b1_00_10, //'W'
+    .CAA = 0b0_11_01, //'Q'
+    .CAT = 0b0_01_10, //'H'
+    .CAC = 0b0_01_10, //'H'
+    .CAG = 0b0_11_01, //'Q'
+    .CTA = 0b0_10_01, //'L'
+    .CTT = 0b0_10_01, //'L'
+    .CTC = 0b0_10_01, //'L'
+    .CTG = 0b0_10_01, //'L'
+    .CCA = 0b0_11_00, //'P'
+    .CCT = 0b0_11_00, //'P'
+    .CCC = 0b0_11_00, //'P'
+    .CCG = 0b0_11_00, //'P'
+    .CGA = 0b0_11_10, //'R'
+    .CGT = 0b0_11_10, //'R'
+    .CGC = 0b0_11_10, //'R'
+    .CGG = 0b0_11_10, //'R'
+    .GAA = 0b0_00_11, //'E'
+    .GAT = 0b0_00_10, //'D'
+    .GAC = 0b0_00_10, //'D'
+    .GAG = 0b0_00_11, //'E'
+    .GTA = 0b1_00_01, //'V'
+    .GTT = 0b1_00_01, //'V'
+    .GTC = 0b1_00_01, //'V'
+    .GTG = 0b1_00_01, //'V'
+    .GCA = 0b0_00_00, //'A'
+    .GCT = 0b0_00_00, //'A'
+    .GCC = 0b0_00_00, //'A'
+    .GCG = 0b0_00_00, //'A'
+    .GGA = 0b0_01_01, //'G'
+    .GGT = 0b0_01_01, //'G'
+    .GGC = 0b0_01_01, //'G'
+    .GGG = 0b0_01_01, //'G'
 });
 
-/// Map Codons to amino acids as u8 ascii
-pub const geneticCode: std.EnumArray(Codons, u8) = .init(.{
-    .AAA = 'K',
-    .AAT = 'N',
-    .AAC = 'N',
-    .AAG = 'K',
-    .ATA = 'I',
-    .ATT = 'I',
-    .ATC = 'I',
-    .ATG = 'M',
-    .ACA = 'T',
-    .ACT = 'T',
-    .ACC = 'T',
-    .ACG = 'T',
-    .AGA = 'R',
-    .AGT = 'S',
-    .AGC = 'S',
-    .AGG = 'R',
-    .TAA = '*',
-    .TAT = 'Y',
-    .TAC = 'Y',
-    .TAG = '*',
-    .TTA = 'L',
-    .TTT = 'F',
-    .TTC = 'F',
-    .TTG = 'L',
-    .TCA = 'S',
-    .TCT = 'S',
-    .TCC = 'S',
-    .TCG = 'S',
-    .TGA = '*',
-    .TGT = 'C',
-    .TGC = 'C',
-    .TGG = 'W',
-    .CAA = 'Q',
-    .CAT = 'H',
-    .CAC = 'H',
-    .CAG = 'Q',
-    .CTA = 'L',
-    .CTT = 'L',
-    .CTC = 'L',
-    .CTG = 'L',
-    .CCA = 'P',
-    .CCT = 'P',
-    .CCC = 'P',
-    .CCG = 'P',
-    .CGA = 'R',
-    .CGT = 'R',
-    .CGC = 'R',
-    .CGG = 'R',
-    .GAA = 'E',
-    .GAT = 'D',
-    .GAC = 'D',
-    .GAG = 'E',
-    .GTA = 'V',
-    .GTT = 'V',
-    .GTC = 'V',
-    .GTG = 'V',
-    .GCA = 'A',
-    .GCT = 'A',
-    .GCC = 'A',
-    .GCG = 'A',
-    .GGA = 'G',
-    .GGT = 'G',
-    .GGC = 'G',
-    .GGG = 'G',
-});
 
 /// Convert DNA base from readable sequence to a u2
 fn baseConvert(base: u8) DNAError!u2 {
@@ -257,6 +190,8 @@ fn baseRetrieve(base: u2) u8 {
         0b11 => return 'G',
     }
 }
+
+pub const readingframe = enum { fwd1, fwd2, fwd3, rev1, rev2, rev3 };
 
 /// A structure for storing DNA information.
 pub const DNA = struct {
@@ -323,7 +258,7 @@ pub const DNA = struct {
             while (index < self.sequence.len - 2) : (index += 3) {
                 const codon: u6 = @as(u6, self.sequence[index]) << 4 | @as(u6, self.sequence[index + 1]) << 2 | @as(u6, self.sequence[index + 2]) << 0;
                 const e: Codons = @fromBackingInt(codon);
-                try aminoacids.append(allocator, geneticCode2.get(e));
+                try aminoacids.append(allocator, geneticCode.get(e));
             }
             accumulator[j] = try aminoacids.toOwnedSlice(allocator);
         }
@@ -333,15 +268,59 @@ pub const DNA = struct {
 
             var index: usize = j - 3;
             while (index < self.complement.len - 2) : (index += 3) {
-                const codon: u6 = @as(u6, self.sequence[index]) << 4 | @as(u6, self.sequence[index + 1]) << 2 | @as(u6, self.sequence[index + 2]) << 0;
+                const codon: u6 = @as(u6, self.complement[index]) << 4 | @as(u6, self.complement[index + 1]) << 2 | @as(u6, self.complement[index + 2]) << 0;
                 const e: Codons = @fromBackingInt(codon);
-                try aminoacids.append(allocator, geneticCode2.get(e));
+                try aminoacids.append(allocator, geneticCode.get(e));
             }
             accumulator[j] = try aminoacids.toOwnedSlice(allocator);
         }
         //      return accumulator;
         self.translation = accumulator;
     }
+
+    pub fn printOrfs(self: *DNA, writer: *Io.Writer, cutoff: ?usize) !void {
+        var filter: usize = undefined;
+        if (cutoff) |value| {
+            filter = value;
+        } else {
+            filter = 0;
+        }
+        if (self.translation == null) {
+            std.log.info("Sequence '{s}' does not contain translations. Exiting 'printOrfs'\n", .{self.header});
+            return;
+        }
+
+        var seq: []u5 = undefined;
+
+        try writer.print("Potential ORFs larger than {d} amino acids:\n", .{filter});
+        if (self.translation) |value| {
+            for (0..6) |i| {
+                seq = value[i];
+                const frame: readingframe = @fromBackingInt(@intCast(i));
+                var orfs = std.mem.tokenizeScalar(u5, seq, 0b1_01_00);
+                while (true) {
+                    if (orfs.next()) |orf| {
+                        if (orf.len > filter) {
+                            try writer.print("{s}: ", .{@tagName(frame)});
+                            for (orf, 1..) |aa, index| {
+                                const a: AminoAcids = @fromBackingInt(aa);
+                                try writer.print("{s}", .{@tagName(a)});
+                                if (index % 60 == 0) {
+                                    try writer.print("\n      ", .{});
+                                }
+                            }
+                            try writer.print(" {d}\n", .{orf.len});
+                        }
+                    } else {
+                        break;
+                    }
+                }
+            }
+            try writer.print("\n", .{});
+            try writer.flush();
+        }
+    }
+    
 };
 
 pub fn parseDNAfasta(io: Io, allocator: std.mem.Allocator, queue: *Io.Queue(DNA), file: Io.File) !void {
@@ -401,3 +380,70 @@ pub fn parseDNAfasta(io: Io, allocator: std.mem.Allocator, queue: *Io.Queue(DNA)
     const d = try DNA.init(allocator, header.items, sequence.items);
     try queue.putOne(io, d);
 }
+// /// Map Codons to amino acids as u8 ascii
+// pub const geneticCode: std.EnumArray(Codons, u8) = .init(.{
+//     .AAA = 'K',
+//     .AAT = 'N',
+//     .AAC = 'N',
+//     .AAG = 'K',
+//     .ATA = 'I',
+//     .ATT = 'I',
+//     .ATC = 'I',
+//     .ATG = 'M',
+//     .ACA = 'T',
+//     .ACT = 'T',
+//     .ACC = 'T',
+//     .ACG = 'T',
+//     .AGA = 'R',
+//     .AGT = 'S',
+//     .AGC = 'S',
+//     .AGG = 'R',
+//     .TAA = '*',
+//     .TAT = 'Y',
+//     .TAC = 'Y',
+//     .TAG = '*',
+//     .TTA = 'L',
+//     .TTT = 'F',
+//     .TTC = 'F',
+//     .TTG = 'L',
+//     .TCA = 'S',
+//     .TCT = 'S',
+//     .TCC = 'S',
+//     .TCG = 'S',
+//     .TGA = '*',
+//     .TGT = 'C',
+//     .TGC = 'C',
+//     .TGG = 'W',
+//     .CAA = 'Q',
+//     .CAT = 'H',
+//     .CAC = 'H',
+//     .CAG = 'Q',
+//     .CTA = 'L',
+//     .CTT = 'L',
+//     .CTC = 'L',
+//     .CTG = 'L',
+//     .CCA = 'P',
+//     .CCT = 'P',
+//     .CCC = 'P',
+//     .CCG = 'P',
+//     .CGA = 'R',
+//     .CGT = 'R',
+//     .CGC = 'R',
+//     .CGG = 'R',
+//     .GAA = 'E',
+//     .GAT = 'D',
+//     .GAC = 'D',
+//     .GAG = 'E',
+//     .GTA = 'V',
+//     .GTT = 'V',
+//     .GTC = 'V',
+//     .GTG = 'V',
+//     .GCA = 'A',
+//     .GCT = 'A',
+//     .GCC = 'A',
+//     .GCG = 'A',
+//     .GGA = 'G',
+//     .GGT = 'G',
+//     .GGC = 'G',
+//     .GGG = 'G',
+// });

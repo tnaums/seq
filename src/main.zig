@@ -54,7 +54,8 @@ pub fn main(init: std.process.Init) !void {
                         const a: bit.AminoAcids = @fromBackingInt(aa);
                         try stdout_writer.print("{s}", .{@tagName(a)});
                     }
-                    try stdout_writer.print("\n", .{});
+                    try stdout_writer.print("\n\n", .{});
+                    try myDNA.printOrfs(stdout_writer, 50);
 //                    try stdout_writer.print("{any}\n", .{value[0]});
                 }
             }
