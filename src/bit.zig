@@ -7,7 +7,33 @@ pub const DNAError = error{
     IncorrectBase,
 };
 
-/// Define the 64 codons
+/// Define the 20 amino acids as u5 values.
+/// Letter 'X' is mapped to 20 and used to indicate STOP.
+pub const AminoAcids = enum(u5) {
+    A, //0b0_00_00,  0
+    C, //0b0_00_01,  1
+    D, //0b0_00_10,  2
+    E, //0b0_00_11,  3
+    F, //0b0_01_00,  4
+    G, //0b0_01_01,  5
+    H, //0b0_01_10,  6
+    I, //0b0_01_11,  7
+    K, //0b0_10_00,  8
+    L, //0b0_10_01,  9
+    M, //0b0_10_10, 10
+    N, //0b0_10_11, 11
+    P, //0b0_11_00, 12
+    Q, //0b0_11_01, 13
+    R, //0b0_11_10, 14
+    S, //0b0_11_11, 15
+    T, //0b1_00_00, 16
+    V, //0b1_00_01, 17
+    W, //0b1_00_10, 18
+    Y, //0b1_00_11, 19
+    X, //0b1_01_00, 20 STOP
+};
+
+/// Define the 64 codons.
 pub const Codons = enum(u6) {
     AAA, //0b00_00_00,  0
     AAT, //0b00_00_01,  1
@@ -75,7 +101,75 @@ pub const Codons = enum(u6) {
     GGG, //0b11_11_11, 63
 };
 
-/// Map Codons to amino acids
+/// Map Codons to amino acids as u5
+pub const geneticCode2: std.EnumArray(Codons, u5) = .init(.{
+    .AAA = 0b0_10_00, //'K',+
+    .AAT = 0b0_10_11, //'N',+
+    .AAC = 0b0_10_11, //'N',+
+    .AAG = 0b0_10_00, //'K',+
+    .ATA = 0b0_01_11, //'I',+
+    .ATT = 0b0_01_11, //'I',+
+    .ATC = 0b0_01_11, //'I',+
+    .ATG = 0b0_10_10, //'M',+
+    .ACA = 0b1_00_00, //'T',+
+    .ACT = 0b1_00_00, //'T',+
+    .ACC = 0b1_00_00, //'T',+
+    .ACG = 0b1_00_00, //'T',+
+    .AGA = 0b0_11_10, //'R',+
+    .AGT = 0b0_11_11, //'S',+
+    .AGC = 0b0_11_11, //'S',+
+    .AGG = 0b0_11_10, //'R',+
+    .TAA = 0b1_01_00, // 'X', STOP
+    .TAT = 0b1_00_11, //'Y',
+    .TAC = 0b1_00_11, //'Y',
+    .TAG = 0b1_01_00, //'X', STOP
+    .TTA = 0b0_10_01, //'L',
+    .TTT = 0b0_01_00, //'F',
+    .TTC = 0b0_01_00, //'F',
+    .TTG = 0b0_10_01, //'L',
+    .TCA = 0b0_11_11, //'S',+
+    .TCT = 0b0_11_11, //'S',+
+    .TCC = 0b0_11_11, //'S',+
+    .TCG = 0b0_11_11, //'S',+
+    .TGA = 0b1_01_00, //'X', STOP
+    .TGT = 0b0_00_01, //'C',
+    .TGC = 0b0_00_01, //'C',
+    .TGG = 0b1_00_10, //'W',
+    .CAA = 0b0_11_01, //'Q',
+    .CAT = 0b0_01_10, //'H',
+    .CAC = 0b0_01_10, //'H',
+    .CAG = 0b0_11_01, //'Q',
+    .CTA = 0b0_10_01, //'L',
+    .CTT = 0b0_10_01, //'L',
+    .CTC = 0b0_10_01, //'L',
+    .CTG = 0b0_10_01, //'L',
+    .CCA = 0b0_11_00, //'P',
+    .CCT = 0b0_11_00, //'P',
+    .CCC = 0b0_11_00, //'P',
+    .CCG = 0b0_11_00, //'P',
+    .CGA = 0b0_11_10, //'R',+
+    .CGT = 0b0_11_10, //'R',+
+    .CGC = 0b0_11_10, //'R',+
+    .CGG = 0b0_11_10, //'R',+
+    .GAA = 0b0_00_11, //'E',
+    .GAT = 0b0_00_10, //'D',
+    .GAC = 0b0_00_10, //'D',
+    .GAG = 0b0_00_11, //'E',
+    .GTA = 0b1_00_01, //'V',
+    .GTT = 0b1_00_01, //'V',
+    .GTC = 0b1_00_01, //'V',
+    .GTG = 0b1_00_01, //'V',
+    .GCA = 0b0_00_00, //'A',
+    .GCT = 0b0_00_00, //'A',
+    .GCC = 0b0_00_00, //'A',
+    .GCG = 0b0_00_00, //'A',
+    .GGA = 0b0_01_01, //'G',
+    .GGT = 0b0_01_01, //'G',
+    .GGC = 0b0_01_01, //'G',
+    .GGG = 0b0_01_01, //'G',
+});
+
+/// Map Codons to amino acids as u8 ascii
 pub const geneticCode: std.EnumArray(Codons, u8) = .init(.{
     .AAA = 'K',
     .AAT = 'N',
@@ -143,8 +237,7 @@ pub const geneticCode: std.EnumArray(Codons, u8) = .init(.{
     .GGG = 'G',
 });
 
-
-/// Convert DNA base into a u2
+/// Convert DNA base from readable sequence to a u2
 fn baseConvert(base: u8) DNAError!u2 {
     switch (base) {
         'A' => return 0b00,
@@ -155,7 +248,7 @@ fn baseConvert(base: u8) DNAError!u2 {
     }
 }
 
-/// convert u2 back to DNA base
+/// convert u2 to DNA base for printing
 fn baseRetrieve(base: u2) u8 {
     switch (base) {
         0b00 => return 'A',
@@ -170,7 +263,7 @@ pub const DNA = struct {
     header: []const u8,
     sequence: []const u2,
     complement: []const u2,
-//    translation: ?[6][]u8 = null,
+    translation: ?[6][]u5 = null,
 
     pub fn init(allocator: std.mem.Allocator, header: []const u8, sequence: []const u2) !DNA {
         const h = try allocator.dupe(u8, header);
@@ -187,11 +280,11 @@ pub const DNA = struct {
     }
 
     pub fn deinit(self: DNA, allocator: std.mem.Allocator) void {
-        // if (self.translation) |value| {
-        //     for (0..6) |t| {
-        //         allocator.free(value[t]);
-        //     }
-        // }
+        if (self.translation) |value| {
+            for (0..6) |t| {
+                allocator.free(value[t]);
+            }
+        }
         allocator.free(self.complement);
         allocator.free(self.sequence);
         allocator.free(self.header);
@@ -204,10 +297,8 @@ pub const DNA = struct {
             const newchar: u2 = forward[i - 1] ^ 0b01;
             revcomp[forward.len - i] = newchar;
         }
-//        std.debug.print("{any}\n", .{revcomp});
         return revcomp;
     }
-    
 
     pub fn format(self: DNA, writer: *Io.Writer) !void {
         const bp = self.sequence.len;
@@ -220,6 +311,36 @@ pub const DNA = struct {
             }
         }
         try writer.print("\n", .{});
+    }
+
+    pub fn addTranslation(self: *DNA, allocator: std.mem.Allocator) !void {
+        var accumulator: [6][]u5 = undefined;
+        var j: usize = 0;
+        while (j < 3) : (j += 1) {
+            var aminoacids = std.ArrayList(u5).empty;
+            defer aminoacids.deinit(allocator);
+            var index: usize = 0 + j;
+            while (index < self.sequence.len - 2) : (index += 3) {
+                const codon: u6 = @as(u6, self.sequence[index]) << 4 | @as(u6, self.sequence[index + 1]) << 2 | @as(u6, self.sequence[index + 2]) << 0;
+                const e: Codons = @fromBackingInt(codon);
+                try aminoacids.append(allocator, geneticCode2.get(e));
+            }
+            accumulator[j] = try aminoacids.toOwnedSlice(allocator);
+        }
+        while (j < 6) : (j += 1) {
+            var aminoacids = std.ArrayList(u5).empty;
+            defer aminoacids.deinit(allocator);
+
+            var index: usize = j - 3;
+            while (index < self.complement.len - 2) : (index += 3) {
+                const codon: u6 = @as(u6, self.sequence[index]) << 4 | @as(u6, self.sequence[index + 1]) << 2 | @as(u6, self.sequence[index + 2]) << 0;
+                const e: Codons = @fromBackingInt(codon);
+                try aminoacids.append(allocator, geneticCode2.get(e));
+            }
+            accumulator[j] = try aminoacids.toOwnedSlice(allocator);
+        }
+        //      return accumulator;
+        self.translation = accumulator;
     }
 };
 
