@@ -301,6 +301,99 @@ pub const DNA = struct {
         self.translation = accumulator;
     }
 
+    pub fn mapDNA(self: *DNA, allocator: std.mem.Allocator, writer: *Io.Writer, frame: readingframe) !void {
+        const frameInt = @backingInt(frame);
+
+        const ruler = "----:----|----:----|----:----|----:----|----:----|----:----|";
+        if (self.translation) |value| {
+            _ = value;
+        } else {
+            try self.addTranslation(allocator);
+        }
+        var selectedFrame: []u5 = undefined;
+        if (self.translation) |value| {
+            selectedFrame = value[frameInt]; // selects the []u8
+        } else {
+            unreachable;
+        }
+        // need a function that takes []u5 and returns []u8 for printing.
+        const pSeq = try proteinPrint(allocator, selectedFrame);
+        defer allocator.free(pSeq);
+
+        var aminoacids = std.ArrayList(u8).empty;
+        defer aminoacids.deinit(allocator);
+        switch (frame) {
+            .fwd1 => {
+                for (pSeq) |aa| {
+                    try aminoacids.append(allocator, aa);
+                    try aminoacids.append(allocator, ' ');
+                    try aminoacids.append(allocator, ' ');
+                }
+            },
+            .fwd2 => {
+                for (selectedFrame) |aa| {
+                    try aminoacids.append(allocator, ' ');
+                    try aminoacids.append(allocator, aa);
+                    try aminoacids.append(allocator, ' ');
+                }
+            },
+            .fwd3 => {
+                for (selectedFrame) |aa| {
+                    try aminoacids.append(allocator, ' ');
+                    try aminoacids.append(allocator, ' ');
+                    try aminoacids.append(allocator, aa);
+                }
+            },
+            else => {
+                std.debug.print("Reverse frames not yet implemented in mapDNA().\n", .{});
+                return;
+            },
+        }
+
+        // Reverse complement in 3' to 5' direction
+        const backwards = try threeToFive(allocator, self.complement);
+        defer allocator.free(backwards);
+
+        // need function that takes []u2 and returns []u8 for printing
+        const forward = try dnaPrint(allocator, self.sequence);
+        defer allocator.free(forward);
+        const rev = try dnaPrint(allocator, backwards);
+        defer allocator.free(rev);
+        
+        var index: usize = 0;
+        try writer.print(">{s}\nReading Frame: {s}\n", .{ self.header, @tagName(frame) });
+
+        if (self.sequence.len > 60) {
+            while (index < self.sequence.len - 60) : (index += 60) {
+                try writer.print("{s}\n", .{forward[index .. index + 60]});
+                try writer.print("{s} {d:>5}\n", .{ ruler, index + 60 });
+                try writer.print("{s}\n", .{rev[index .. index + 60]});
+                try writer.print("{s}\n", .{aminoacids.items[index .. index + 60]});
+                try writer.print("\n", .{});
+            }
+        }
+
+        const leftover = self.sequence.len - index;
+
+        try writer.print("{s}\n", .{forward[index..]});
+        try writer.print("{s} {d:>5}\n", .{ ruler[0..leftover], index + leftover });
+        try writer.print("{s}\n", .{rev[index..]});
+        try writer.print("{s}\n", .{aminoacids.items[index..]});
+        try writer.print("\n\n", .{});
+        try writer.flush();
+    }
+
+    fn threeToFive(allocator: std.mem.Allocator, sequence: []const u2) ![]u2 {
+        var backwards = try allocator.alloc(u2, sequence.len);
+        errdefer allocator.free(backwards);
+        var i = sequence.len;
+        while (i > 0) : (i -= 1) {
+            backwards[sequence.len - i] = sequence[i - 1];
+        }
+
+        return backwards;
+    }
+
     pub fn printOrfs(self: *DNA, writer: *Io.Writer, cutoff: ?usize) !void {
         var filter: usize = undefined;
         if (cutoff) |value| {
@@ -691,6 +784,25 @@ pub fn countSequencesFasta(io: std.Io, filename: []const u8) !u16 {
     return count;
 }
 
+fn proteinPrint(allocator: std.mem.Allocator, input: []const u5) ![]const u8 {
+    var rValue = std.ArrayList(u8).empty;
+    for (input) |five| {
+        const character = @tagName(@as(AminoAcids, @fromBackingInt(five)))[0];
+        try rValue.append(allocator, character);
+    }
+
+    return rValue.toOwnedSlice(allocator);
+}
+
+fn dnaPrint(allocator: std.mem.Allocator, input: []const u2) ![]const u8 {
+    var rValue = std.ArrayList(u8).empty;
+    for (input) |two| {
+        const character = baseRetrieve(two);
+        try rValue.append(allocator, character);
+    }
+
+    return rValue.toOwnedSlice(allocator);
+}
 
 // fn aaRetrieve(aa: u5) u8 {
 //     switch (aa) {
