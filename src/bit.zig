@@ -7,7 +7,11 @@ pub const DNAError = error{
     IncorrectBase,
 };
 
-/// Define the 20 amino acids as u5 values.
+pub const ProteinError = error{
+    IncorrectAminoAcid,
+};
+
+/// Defines the 20 amino acids as u5 values.
 /// Letter 'X' is mapped to 20 and used to indicate STOP.
 pub const AminoAcids = enum(u5) {
     A, //0b0_00_00,  0
@@ -33,7 +37,7 @@ pub const AminoAcids = enum(u5) {
     X, //0b1_01_00, 20 STOP
 };
 
-/// Define the 64 codons.
+/// Define the 64 DNA codons.
 pub const Codons = enum(u6) {
     AAA, //0b00_00_00,  0
     AAT, //0b00_00_01,  1
@@ -169,6 +173,30 @@ pub const geneticCode: std.EnumArray(Codons, u5) = .init(.{
     .GGG = 0b0_01_01, //'G'
 });
 
+/// Mass for each amino acid
+const massMap: std.EnumArray(AminoAcids, f32) = .init(.{
+    .A = 71.07855,
+    .C = 103.14464,
+    .D = 115.08826,
+    .E = 129.11504,
+    .F = 147.17571,
+    .G = 57.05177,
+    .H = 137.14062,
+    .I = 113.15890,
+    .K = 128.17358,
+    .L = 113.15890,
+    .M = 131.19820,
+    .N = 114.10354,
+    .P = 97.11623,
+    .Q = 128.13032,
+    .R = 156.18707,
+    .S = 87.07796,
+    .T = 101.10474,
+    .V = 99.13211,
+    .W = 186.21220,
+    .Y = 163.17512,
+    .X = 0.0,
+});
 
 /// Convert DNA base from readable sequence to a u2
 fn baseConvert(base: u8) DNAError!u2 {
@@ -191,6 +219,7 @@ fn baseRetrieve(base: u2) u8 {
     }
 }
 
+/// The six reading frames for a DNA molecule
 pub const readingframe = enum { fwd1, fwd2, fwd3, rev1, rev2, rev3 };
 
 /// A structure for storing DNA information.
@@ -251,30 +280,23 @@ pub const DNA = struct {
     pub fn addTranslation(self: *DNA, allocator: std.mem.Allocator) !void {
         var accumulator: [6][]u5 = undefined;
         var j: usize = 0;
-        while (j < 3) : (j += 1) {
-            var aminoacids = std.ArrayList(u5).empty;
-            defer aminoacids.deinit(allocator);
-            var index: usize = 0 + j;
-            while (index < self.sequence.len - 2) : (index += 3) {
-                const codon: u6 = @as(u6, self.sequence[index]) << 4 | @as(u6, self.sequence[index + 1]) << 2 | @as(u6, self.sequence[index + 2]) << 0;
-                const e: Codons = @fromBackingInt(codon);
-                try aminoacids.append(allocator, geneticCode.get(e));
-            }
-            accumulator[j] = try aminoacids.toOwnedSlice(allocator);
-        }
         while (j < 6) : (j += 1) {
+            var sequence: []const u2 = undefined;
+            if (j < 3) {
+                sequence = self.sequence;
+            } else {
+                sequence = self.complement;
+            }
             var aminoacids = std.ArrayList(u5).empty;
             defer aminoacids.deinit(allocator);
-
-            var index: usize = j - 3;
-            while (index < self.complement.len - 2) : (index += 3) {
-                const codon: u6 = @as(u6, self.complement[index]) << 4 | @as(u6, self.complement[index + 1]) << 2 | @as(u6, self.complement[index + 2]) << 0;
+            var index: usize = j % 3; // 0, 1, 2, 0, 1, 2
+            while (index < sequence.len - 2) : (index += 3) {
+                const codon: u6 = @as(u6, sequence[index]) << 4 | @as(u6, sequence[index + 1]) << 2 | @as(u6, sequence[index + 2]) << 0;
                 const e: Codons = @fromBackingInt(codon);
                 try aminoacids.append(allocator, geneticCode.get(e));
             }
             accumulator[j] = try aminoacids.toOwnedSlice(allocator);
         }
-        //      return accumulator;
         self.translation = accumulator;
     }
 
@@ -323,6 +345,80 @@ pub const DNA = struct {
     
 };
 
+/// A structure for storing protein information.
+pub const Protein = struct {
+    header: []const u8,
+    sequence: []const u5,
+    mass: f32,
+
+    pub fn init(allocator: std.mem.Allocator, header: []const u8, sequence: []const u5) !Protein {
+        const h = try allocator.dupe(u8, header);
+        errdefer allocator.free(h);
+
+        const s = try allocator.dupe(u5, sequence);
+        errdefer allocator.free(s);
+
+        return .{
+            .header = h,
+            .sequence = s,
+            .mass = calculateMass(sequence),
+        };
+    }
+
+    pub fn deinit(self: Protein, allocator: std.mem.Allocator) void {
+        allocator.free(self.sequence);
+        allocator.free(self.header);
+    }
+
+    fn calculateMass(sequence: []const u5) f32 {
+        var mass: f32 = 18.0;
+        for (sequence) |aa| {
+            const k: AminoAcids = @fromBackingInt(aa);
+            if (k == AminoAcids.X) {
+                return mass / 1000; // stop codon, we are done
+            } else {
+                mass += massMap.get(k);                
+            }
+        }
+        return mass / 1000;
+    }
+    
+    pub fn format(self: Protein, writer: *Io.Writer) !void {
+        try writer.print(">{s}|{d:.2}kDa\n", .{ self.header, self.mass });
+        var i: usize = 0;
+        while (i < self.sequence.len) : (i += 1) {
+            const a: AminoAcids = @fromBackingInt(self.sequence[i]);
+            try writer.print("{s}", .{@tagName(a)});
+            if ((i + 1) % 60 == 0) {
+                try writer.print("\n", .{});
+            }
+        }            
+    }
+};
+
+/// Creates DNA structures from fasta formatted sequence files.
+///
+/// This function parses fasta files, creates DNA structures, and places them
+/// into a queue.
+///
+/// # Parameters
+/// - `io`: Io instance for async
+/// - `queue`: - Io.Queue(DNA)
+/// - `file`: - Io.File with fasta formatted DNA sequences
+///
+/// # Example
+/// ```zig
+/// var queue: std.Io.Queue(seq.DNA) = .init(&.{});
+/// var producer_task = try init.io.concurrent(seq.parseDNAfasta, .{ init.io, init.gpa, &queue, file });
+/// defer producer_task.cancel(init.io) catch {};
+/// while (true) {
+///     var myDNA = queue.getOne(init.io) catch |err| switch (err) {
+///     error.Closed => break,
+///     error.Canceled => return,
+///     };
+/// ...
+///}
+///```
 pub fn parseDNAfasta(io: Io, allocator: std.mem.Allocator, queue: *Io.Queue(DNA), file: Io.File) !void {
     const state = enum { inHeader, inSequence };
     var myState: ?state = null;
@@ -380,70 +476,244 @@ pub fn parseDNAfasta(io: Io, allocator: std.mem.Allocator, queue: *Io.Queue(DNA)
     const d = try DNA.init(allocator, header.items, sequence.items);
     try queue.putOne(io, d);
 }
-// /// Map Codons to amino acids as u8 ascii
-// pub const geneticCode: std.EnumArray(Codons, u8) = .init(.{
-//     .AAA = 'K',
-//     .AAT = 'N',
-//     .AAC = 'N',
-//     .AAG = 'K',
-//     .ATA = 'I',
-//     .ATT = 'I',
-//     .ATC = 'I',
-//     .ATG = 'M',
-//     .ACA = 'T',
-//     .ACT = 'T',
-//     .ACC = 'T',
-//     .ACG = 'T',
-//     .AGA = 'R',
-//     .AGT = 'S',
-//     .AGC = 'S',
-//     .AGG = 'R',
-//     .TAA = '*',
-//     .TAT = 'Y',
-//     .TAC = 'Y',
-//     .TAG = '*',
-//     .TTA = 'L',
-//     .TTT = 'F',
-//     .TTC = 'F',
-//     .TTG = 'L',
-//     .TCA = 'S',
-//     .TCT = 'S',
-//     .TCC = 'S',
-//     .TCG = 'S',
-//     .TGA = '*',
-//     .TGT = 'C',
-//     .TGC = 'C',
-//     .TGG = 'W',
-//     .CAA = 'Q',
-//     .CAT = 'H',
-//     .CAC = 'H',
-//     .CAG = 'Q',
-//     .CTA = 'L',
-//     .CTT = 'L',
-//     .CTC = 'L',
-//     .CTG = 'L',
-//     .CCA = 'P',
-//     .CCT = 'P',
-//     .CCC = 'P',
-//     .CCG = 'P',
-//     .CGA = 'R',
-//     .CGT = 'R',
-//     .CGC = 'R',
-//     .CGG = 'R',
-//     .GAA = 'E',
-//     .GAT = 'D',
-//     .GAC = 'D',
-//     .GAG = 'E',
-//     .GTA = 'V',
-//     .GTT = 'V',
-//     .GTC = 'V',
-//     .GTG = 'V',
-//     .GCA = 'A',
-//     .GCT = 'A',
-//     .GCC = 'A',
-//     .GCG = 'A',
-//     .GGA = 'G',
-//     .GGT = 'G',
-//     .GGC = 'G',
-//     .GGG = 'G',
-// });
+
+
+/// Creates one DNA structure from a fasta formatted sequence file.
+///
+/// This function opens a fasta formatted DNA sequence file, and returns a single DNA struct.
+/// If more than one sequence is present, other sequences are ignored.
+///
+/// # Parameters
+/// - `io`: Io instance for async
+/// - `allocator`: the allocator used in DNA.init
+/// - `filepath`: path to the fasta file
+///
+/// # Example
+/// ```zig
+/// pub fn main(init: std.process.Init) !void {
+///     io = init.io;
+///     allocator = init.gpa;
+///
+///     const args = try init.minimal.args.toSlice(init.arena.allocator());
+///     if (args.len != 2) {
+///        std.debug.print("Usage: {s} <filename.fa>\n", .{args[0]});
+///        return;
+///    }
+///
+///    const filepath = args[1];
+///    var dna = try seq.parseSingleDNAFasta(io, allocator, filepath);
+///    try dna.addTranslation(allocator);
+/// 
+///}
+///```
+pub fn parseSingleDNAFasta(io: Io, allocator: std.mem.Allocator, filepath: []const u8) !DNA {
+    const file = try std.Io.Dir.cwd().openFile(io, filepath, .{});
+    defer file.close(io);
+
+    const state = enum { inHeader, inSequence };
+    var myState: ?state = null;
+
+    var header = std.ArrayList(u8).empty;
+    defer header.deinit(allocator);
+    var sequence = std.ArrayList(u2).empty;
+    defer sequence.deinit(allocator);
+
+    var buf: [1024]u8 = undefined;
+
+    while (true) {
+        const n = file.readStreaming(io, &.{&buf}) catch |err| {
+            if (err == error.EndOfStream) break;
+            return err;
+        };
+        if (n == 0) {
+            if (header.items.len == 0) break;
+            break;
+        }
+        var i: u16 = 0;
+        while (i < n) : (i += 1) {
+            if (myState) |s| {
+                switch (s) {
+                    .inHeader => {
+                        if (buf[i] == '\n') {
+                            myState = state.inSequence;
+                            continue;
+                        }
+                        try header.append(allocator, buf[i]);
+                    },
+                    .inSequence => {
+                        if (buf[i] == '>') { // if a second sequence begins, just return the first one
+                            return try DNA.init(allocator, header.items, sequence.items);
+                        }
+                        if (buf[i] != '\n') {
+                            try sequence.append(allocator, try baseConvert(std.ascii.toUpper(buf[i])));
+                        }
+                    },
+                }
+            } else { // Find the first header, when state == null
+                if (buf[i] == '>') {
+                    myState = state.inHeader;
+                    continue;
+                }
+            }
+        }
+    }
+    return try DNA.init(allocator, header.items, sequence.items);
+}
+
+/// Creates Protein structs from fasta formatted sequence files.
+///
+/// This function parses fasta files, creates Protein structs, and places them
+/// into a queue.
+///
+/// # Parameters
+/// - `io`: Io instance for async
+/// - `queue`: - Io.Queue(Protein)
+/// - `file`: - Io.File with fasta formatted DNA sequences
+///
+/// # Example
+/// ```zig
+/// var queue: std.Io.Queue(fasta.Protein) = .init(&.{});
+/// var producer_task = try init.io.concurrent(fasta.parseProtein, .{ init.io, init.gpa, &queue, file });
+/// defer producer_task.cancel(init.io) catch {};
+/// while (true) {
+///     var myProtein = queue.getOne(init.io) catch |err| switch (err) {
+///     error.Closed => break,
+///     error.Canceled => return,
+///     };
+///     defer myProtein.deinit(init.gpa);
+///     ...
+///}
+///```
+pub fn parseProtein(io: Io, allocator: std.mem.Allocator, queue: *Io.Queue(Protein), file: Io.File) !void {
+    const state = enum { inHeader, inSequence };
+    var myState: ?state = null;
+
+    var header = std.ArrayList(u8).empty;
+    defer header.deinit(allocator);
+
+    var sequence = std.ArrayList(u5).empty;
+    defer sequence.deinit(allocator);
+
+    defer queue.close(io);
+    var buf: [1024]u8 = undefined;
+    while (true) {
+        const n = file.readStreaming(io, &.{&buf}) catch |err| {
+            if (err == error.EndOfStream) break;
+            return err;
+        };
+        if (n == 0) {
+            if (header.items.len == 0) return;
+            break;
+        }
+        var i: u16 = 0;
+        while (i < n) : (i += 1) {
+            if (myState) |s| {
+                switch (s) {
+                    .inHeader => {
+                        if (buf[i] == '\n') {
+                            myState = state.inSequence;
+                            continue;
+                        }
+                        try header.append(allocator, buf[i]);
+                    },
+                    .inSequence => {
+                        if (buf[i] == '>') {
+                            const p: Protein = try .init(allocator, header.items, sequence.items);
+                            errdefer p.deinit(allocator);
+                            try queue.putOne(io, p);
+                            sequence.clearRetainingCapacity();
+                            header.clearRetainingCapacity();
+                            myState = state.inHeader;
+                            continue;
+                        }
+                        if (buf[i] != '\n') {
+                            try sequence.append(allocator, try aaConvert(std.ascii.toUpper(buf[i])));
+                        }
+                    },
+                }
+            } else {
+                if (buf[i] == '>') {
+                    myState = state.inHeader;
+                    continue;
+                }
+            }
+        }
+    }
+    const p = try Protein.init(allocator, header.items, sequence.items);
+    errdefer p.deinit(allocator);
+    try queue.putOne(io, p);
+}
+
+/// Convert amino acid character to u5.
+fn aaConvert(aa: u8) ProteinError!u5 {
+    switch (aa) {
+        'A' => return 0b0_00_00,
+        'C' => return 0b0_00_01,
+        'D' => return 0b0_00_10,
+        'E' => return 0b0_00_11,
+        'F' => return 0b0_01_00,
+        'G' => return 0b0_01_01,
+        'H' => return 0b0_01_10,
+        'I' => return 0b0_01_11,
+        'K' => return 0b0_10_00,
+        'L' => return 0b0_10_01,
+        'M' => return 0b0_10_10,
+        'N' => return 0b0_10_11,
+        'P' => return 0b0_11_00,
+        'Q' => return 0b0_11_01,
+        'R' => return 0b0_11_10,
+        'S' => return 0b0_11_11,
+        'T' => return 0b1_00_00,
+        'V' => return 0b1_00_01,
+        'W' => return 0b1_00_10,
+        'Y' => return 0b1_00_11,
+        'X' => return 0b1_01_00,
+        else => return ProteinError.IncorrectAminoAcid,
+    }
+}
+
+/// Count sequences in a fasta file.
+pub fn countSequencesFasta(io: std.Io, filename: []const u8) !u16 {
+    const file = try std.Io.Dir.cwd().openFile(io, filename, .{});
+    defer file.close(io);
+
+    var count: u16 = 0;
+    var buffer: [1024 * 16]u8 = undefined;
+    var file_reader = file.reader(io, &buffer);
+
+    // throw away the blank one at the start
+    _ = try file_reader.interface.takeDelimiter('>');
+    while (try file_reader.interface.takeDelimiter('>')) |_| {
+        count += 1;
+    }
+
+    return count;
+}
+
+
+// fn aaRetrieve(aa: u5) u8 {
+//     switch (aa) {
+//         0b0_00_00 => 'A',
+//         0b0_00_01 => 'C',
+//         0b0_00_10 => 'D',
+//         0b0_00_11 => 'E',
+//         0b0_01_00 => 'F',
+//         0b0_01_01 => 'G',
+//         0b0_01_10 => 'H',
+//         0b0_01_11 => 'I',
+//         0b0_10_00 => 'K',
+//         0b0_10_01 => 'L',
+//         0b0_10_10 => 'M',
+//         0b0_10_11 => 'N',
+//         0b0_11_00 => 'P',
+//         0b0_11_01 => 'Q',
+//         0b0_11_10 => 'R',
+//         0b0_11_11 => 'S',
+//         0b1_00_00 => 'T',
+//         0b1_00_01 => 'V',
+//         0b1_00_10 => 'W',
+//         0b1_00_11 => 'Y',
+//         0b1_01_00 => 'X',
+//         else => return '?',
+//     }
+// }

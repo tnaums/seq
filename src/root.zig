@@ -638,7 +638,6 @@ pub fn countSequencesFasta(io: std.Io, filename: []const u8) !u16 {
     var file_reader = file.reader(io, &buffer);
 
     // throw away the blank one at the start
-    //    std.debug.print("{?s}\n", .{try file_reader.interface.takeDelimiter('>')});
     _ = try file_reader.interface.takeDelimiter('>');
     while (try file_reader.interface.takeDelimiter('>')) |_| {
         count += 1;
