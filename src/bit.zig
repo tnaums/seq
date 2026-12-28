@@ -37,7 +37,7 @@ pub const AminoAcids = enum(u5) {
     X, //0b1_01_00, 20 STOP
 };
 
-/// Define the 64 DNA codons.
+/// Defines the 64 DNA codons.
 pub const Codons = enum(u6) {
     AAA, //0b00_00_00,  0
     AAT, //0b00_00_01,  1
@@ -105,7 +105,7 @@ pub const Codons = enum(u6) {
     GGG, //0b11_11_11, 63
 };
 
-/// Map Codons to amino acids as u5
+/// Map Codons to amino acids.
 pub const geneticCode: std.EnumArray(Codons, u5) = .init(.{
     .AAA = 0b0_10_00, //'K'
     .AAT = 0b0_10_11, //'N'
@@ -292,6 +292,7 @@ pub const DNA = struct {
             var index: usize = j % 3; // 0, 1, 2, 0, 1, 2
             while (index < sequence.len - 2) : (index += 3) {
                 const codon: u6 = @as(u6, sequence[index]) << 4 | @as(u6, sequence[index + 1]) << 2 | @as(u6, sequence[index + 2]) << 0;
+
                 const e: Codons = @fromBackingInt(codon);
                 try aminoacids.append(allocator, geneticCode.get(e));
             }
