@@ -2,7 +2,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const seq = @import("root.zig");
-const bit = @import("bit.zig");
+
 const biomolecule = enum { dna, protein };
 
 pub fn main(init: std.process.Init) !void {
@@ -37,8 +37,8 @@ pub fn main(init: std.process.Init) !void {
 
     switch (bm) {
         .dna => {
-            var queue: std.Io.Queue(bit.DNA) = .init(&.{});
-            var producer_task = try init.io.concurrent(bit.parseDNAfasta, .{ io, gpa, &queue, file });
+            var queue: std.Io.Queue(seq.DNA) = .init(&.{});
+            var producer_task = try init.io.concurrent(seq.parseDNAfasta, .{ io, gpa, &queue, file });
             defer producer_task.cancel(io) catch {};
 
             while (true) {
@@ -50,13 +50,13 @@ pub fn main(init: std.process.Init) !void {
                 try stdout_writer.print("{f}", .{myDNA});
                 try myDNA.addTranslation(gpa);
                 try myDNA.printOrfs(stdout_writer, 50);
-                try myDNA.mapDNA(gpa, stdout_writer, bit.readingframe.fwd1);
+                try myDNA.mapDNA(gpa, stdout_writer, seq.readingframe.fwd1);
                 }
         },
         .protein => {
-            var storage: [4]bit.Protein = undefined; // ring buffer for queue
-            var queue: std.Io.Queue(bit.Protein) = .init(&storage);
-            var producer_task = try init.io.concurrent(bit.parseProtein, .{ init.io, init.gpa, &queue, file });
+            var storage: [4]seq.Protein = undefined; // ring buffer for queue
+            var queue: std.Io.Queue(seq.Protein) = .init(&storage);
+            var producer_task = try init.io.concurrent(seq.parseProtein, .{ init.io, init.gpa, &queue, file });
             defer producer_task.cancel(init.io) catch {};
             var massiest: f32 = 0;
             var counter: u32 = 0;
@@ -87,7 +87,7 @@ pub fn main(init: std.process.Init) !void {
         },
     }
 
-    const counted = try bit.countSequencesFasta(io, filepath);
+    const counted = try seq.countSequencesFasta(io, filepath);
     try stdout_writer.print("{d} sequences counted.\n", .{counted});
     try stdout_writer.flush();
 }
