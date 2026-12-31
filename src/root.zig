@@ -258,7 +258,7 @@ pub const DNA = struct {
         var revcomp = try allocator.alloc(u2, forward.len);
         var i = forward.len;
         while (i > 0) : (i -= 1) {
-            const newchar: u2 = forward[i - 1] ^ 0b01;
+            const newchar: u2 = forward[i - 1] ^ 0b01; // flip the least significant bit
             revcomp[forward.len - i] = newchar;
         }
         return revcomp;
@@ -331,14 +331,14 @@ pub const DNA = struct {
                 }
             },
             .fwd2 => {
-                for (selectedFrame) |aa| {
+                for (pSeq) |aa| {
                     try aminoacids.append(allocator, ' ');
                     try aminoacids.append(allocator, aa);
                     try aminoacids.append(allocator, ' ');
                 }
             },
             .fwd3 => {
-                for (selectedFrame) |aa| {
+                for (pSeq) |aa| {
                     try aminoacids.append(allocator, ' ');
                     try aminoacids.append(allocator, ' ');
                     try aminoacids.append(allocator, aa);
@@ -359,7 +359,7 @@ pub const DNA = struct {
         defer allocator.free(forward);
         const rev = try dnaPrint(allocator, backwards);
         defer allocator.free(rev);
-        
+
         var index: usize = 0;
         try writer.print(">{s}\nReading Frame: {s}\n", .{ self.header, @tagName(frame) });
 
@@ -436,7 +436,6 @@ pub const DNA = struct {
             try writer.flush();
         }
     }
-    
 };
 
 /// A structure for storing protein information.
@@ -471,12 +470,12 @@ pub const Protein = struct {
             if (k == AminoAcids.X) {
                 return mass / 1000; // stop codon, we are done
             } else {
-                mass += massMap.get(k);                
+                mass += massMap.get(k);
             }
         }
         return mass / 1000;
     }
-    
+
     pub fn format(self: Protein, writer: *Io.Writer) !void {
         try writer.print(">{s}|{d:.2}kDa\n", .{ self.header, self.mass });
         var i: usize = 0;
@@ -486,7 +485,7 @@ pub const Protein = struct {
             if ((i + 1) % 60 == 0) {
                 try writer.print("\n", .{});
             }
-        }            
+        }
     }
 };
 
@@ -571,7 +570,6 @@ pub fn parseDNAfasta(io: Io, allocator: std.mem.Allocator, queue: *Io.Queue(DNA)
     try queue.putOne(io, d);
 }
 
-
 /// Creates one DNA structure from a fasta formatted sequence file.
 ///
 /// This function opens a fasta formatted DNA sequence file, and returns a single DNA struct.
@@ -597,7 +595,7 @@ pub fn parseDNAfasta(io: Io, allocator: std.mem.Allocator, queue: *Io.Queue(DNA)
 ///    const filepath = args[1];
 ///    var dna = try seq.parseSingleDNAFasta(io, allocator, filepath);
 ///    try dna.addTranslation(allocator);
-/// 
+///
 ///}
 ///```
 pub fn parseSingleDNAFasta(io: Io, allocator: std.mem.Allocator, filepath: []const u8) !DNA {

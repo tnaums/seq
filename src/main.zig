@@ -72,8 +72,8 @@ pub fn main(init: std.process.Init) !void {
 
                 if (myProtein.mass > massiest) {
                     massiest = myProtein.mass;
-                    try stdout_writer.print("{f}\n", .{myProtein});
-                    try stdout_writer.flush();
+//                    try stdout_writer.print("{f}\n", .{myProtein});
+//                    try stdout_writer.flush();
                 }
             }
             try stdout_writer.print(
