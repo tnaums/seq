@@ -50,7 +50,7 @@ pub fn main(init: std.process.Init) !void {
                 try stdout_writer.print("{f}", .{myDNA});
                 try myDNA.addTranslation(gpa);
                 try myDNA.printOrfs(stdout_writer, 50);
-                try myDNA.mapDNA(gpa, stdout_writer, seq.readingframe.fwd1);
+                try myDNA.mapDNA(gpa, stdout_writer, seq.readingframe.rev3);
                 }
         },
         .protein => {

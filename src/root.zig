@@ -323,45 +323,49 @@ pub const DNA = struct {
         var aminoacids = std.ArrayList(u8).empty;
         defer aminoacids.deinit(allocator);
         switch (frame) {
-            .fwd1 => {
+            .fwd1, .rev1 => {
                 for (pSeq) |aa| {
                     try aminoacids.append(allocator, aa);
                     try aminoacids.append(allocator, ' ');
                     try aminoacids.append(allocator, ' ');
                 }
             },
-            .fwd2 => {
+            .fwd2, .rev2 => {
                 for (pSeq) |aa| {
                     try aminoacids.append(allocator, ' ');
                     try aminoacids.append(allocator, aa);
                     try aminoacids.append(allocator, ' ');
                 }
             },
-            .fwd3 => {
+            .fwd3, .rev3 => {
                 for (pSeq) |aa| {
                     try aminoacids.append(allocator, ' ');
                     try aminoacids.append(allocator, ' ');
                     try aminoacids.append(allocator, aa);
                 }
-            },
-            else => {
-                std.debug.print("Reverse frames not yet implemented in mapDNA().\n", .{});
-                return;
             },
         }
 
-        // Reverse complement in 3' to 5' direction
-        const backwards = try threeToFive(allocator, self.complement);
+        var backwards: []const u2 = undefined;
         defer allocator.free(backwards);
+        var forwards: []const u2 = undefined;
+
+        if (@backingInt(frame) < 3) {
+            forwards = self.sequence;
+            backwards = try threeToFive(allocator, self.complement);
+        } else {
+            backwards = try threeToFive(allocator, self.sequence);
+            forwards = self.complement;
+        }
 
         // need function that takes []u2 and returns []u8 for printing
-        const forward = try dnaPrint(allocator, self.sequence);
+        const forward = try dnaPrint(allocator, forwards);
         defer allocator.free(forward);
         const rev = try dnaPrint(allocator, backwards);
         defer allocator.free(rev);
 
         var index: usize = 0;
-        try writer.print(">{s}\nReading Frame: {s}\n", .{ self.header, @tagName(frame) });
+        try writer.print(">{s}->{s}\n", .{ self.header, @tagName(frame) });
 
         if (self.sequence.len > 60) {
             while (index < self.sequence.len - 60) : (index += 60) {
